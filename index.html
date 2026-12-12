@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>사과게임 족보</title>
+<meta name="claude:search" content="숫자 사과(구슬) 게임 판에서 합이 10이 되는 직사각형 묶음을 찾아 주는 풀이 도우미입니다. 게임 스크린샷을 올리고 판 영역을 드래그하면 숫자를 인식해 다음에 지울 자리와 후보 순서를 보여 줍니다. 어두운 초록 화면에 판 미리보기, 숫자 칸 격자, 후보 목록이 있습니다. 사과게임 족보, 합 10 퍼즐 풀이기라고도 부릅니다.">
+<style>.framed .macro{display:none}</style>
+<style>
+:root{--bg:#0f1c14;--panel:#18291e;--line:#2f5240;--fg:#eefaf1;--muted:#9fc5ab;--red:#2fb457;--green:#7cc832;--sky:#4aa8f0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.5 -apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;padding:16px}
+h1{font-size:20px;margin:0 0 4px}h1 span{color:var(--red)}
+.pill{font-size:12px;padding:3px 10px;border-radius:99px;background:#22392b;color:var(--muted);border:1px solid var(--line);margin-left:6px}
+.pill.on{background:#143d1c;color:#9cf07a;border-color:#2f7a3b}.pill.bad{background:#4a1a1a;color:#ff9a9a;border-color:#7a2f2f}
+.grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;margin-top:12px}@media(max-width:1000px){.grid{grid-template-columns:1fr}}
+section{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px}section+section{margin-top:14px}
+h2{font-size:13px;color:var(--muted);margin:0 0 10px;letter-spacing:.05em}
+button{font:600 13px inherit;font-family:inherit;background:#22392b;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:7px 12px;cursor:pointer}
+button:hover{border-color:var(--sky)}button.primary{background:var(--red);border-color:var(--red);color:#fff}button.primary.stop{background:#555}
+input[type=number],input[type=text]{font:inherit;background:#0b150e;color:var(--fg);border:1px solid var(--line);border-radius:8px;padding:6px 8px;width:64px}
+label{color:var(--muted);font-size:13px;display:inline-flex;gap:6px;align-items:center;margin-right:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.hint{color:var(--muted);font-size:12.5px;margin:6px 0 0}
+#stage{background:#08110b;border-radius:8px;overflow:hidden;position:relative;margin-top:8px;min-height:120px}
+#preview{width:100%;display:block}#empty{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);text-align:center;padding:20px}
+#tiles{display:grid;gap:2px;margin-top:8px}.t{aspect-ratio:1;display:grid;place-items:center;border-radius:5px;background:#0b150e;font-weight:700;font-size:15px;cursor:pointer;position:relative}
+.t.d{background:#1f4fb0}.t.q{background:#b8860b}.t.e{color:#555}.t.edit{outline:2px solid var(--sky)}
+.t.hit{box-shadow:inset 0 0 0 3px #ffd23f}
+#list{font-size:13px;max-height:260px;overflow:auto}
+#list div{padding:3px 6px;border-radius:6px}#list div:first-child{background:#26442f;font-weight:700}
+#cl{display:flex;gap:10px;flex-wrap:wrap;margin-top:8px}.cc{background:#0b150e;border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center;font-size:12px}
+.cc canvas{width:64px;height:64px;background:#1f4fb0;display:block;margin:0 auto 4px;image-rendering:pixelated}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#000c;padding:8px 16px;border-radius:99px;opacity:0;transition:.2s;pointer-events:none}#toast.on{opacity:1}
+
+.wrap{max-width:1240px;margin:0 auto}
+.top{display:flex;align-items:center;gap:16px;flex-wrap:wrap;justify-content:space-between;margin-bottom:12px}
+.top h1{margin:0}.top .sub{color:var(--muted);font-size:12.5px;margin-top:2px}
+.seg{display:inline-flex;background:#0b150e;border:1px solid var(--line);border-radius:10px;padding:3px;gap:3px}
+.seg label{margin:0;cursor:pointer}.seg input{display:none}
+.seg span{display:block;padding:7px 14px;border-radius:8px;font-size:13px;font-weight:600;color:var(--muted)}
+.seg input:checked+span{background:var(--red);color:#fff}
+.segcap{color:var(--muted);font-size:12px;margin:0 8px 0 0}
+.hero{background:linear-gradient(90deg,#1c3a28,#18291e);border:1px solid var(--line);border-left:6px solid #ffd23f;border-radius:12px;padding:14px 18px;margin-bottom:12px}
+.hero small{display:block;color:var(--muted);font-size:12px;letter-spacing:.06em}
+#nextMove{font-size:22px;font-weight:800;margin-top:2px}#nextMove b{color:#ffd23f}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px;margin-top:14px;align-items:start}
+.cards section{margin:0}
+details.setup summary{cursor:pointer;font-weight:700;color:var(--muted);font-size:13px;list-style:none}
+details.setup summary::before{content:'⚙ '}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+#list div{display:flex;gap:8px}#list div i{font-style:normal;color:var(--muted);min-width:20px}
+</style></head><body>
+<div class="wrap">
+<div class="top"><div><h1>🍎 사과게임 <span>족보</span></h1><div class="sub">게임 화면을 올려두면 합이 10인 자리를 한눈에 찾아드려요. 보이는 자리를 직접 끌어서 지우세요.</div></div>
+<div><span class="segcap">지우는 기준</span><span class="seg"><label><input type="radio" name="mode" value="size" checked><span>한 번에 최대한 많이</span></label><label><input type="radio" name="mode" value="freq"><span>흔한 숫자부터 먼저</span></label></span></div></div>
+<div class="hero"><small>다음 한 수</small><div id="nextMove">화면 공유를 시작해 주세요</div></div>
+<section>
+<div class="bar"><button class="primary" id="shareBtn">▶ 게임 화면 공유</button><button id="regionBtn">판 위치 잡기</button><label>또는 스크린샷 <input type="file" id="imgFile" accept="image/*"></label><span class="hint" id="st" style="margin:0 0 0 auto">대기 중</span></div>
+<div id="stage"><canvas id="preview" width="960" height="10"></canvas><div id="empty">‘게임 화면 공유’를 누르고 사과게임 창을 고른 뒤,<br>미리보기에서 <b>구슬 판 전체를 드래그</b>로 감싸 주세요.</div></div>
+<div class="hint">노란 테두리 = 판 위치 · <b>검정 굵은 선 = 다음 한 수</b> · 색 선 = 그다음 후보(번호 = 순서)</div>
+</section>
+<div class="macro"><div class="row" id="autoRow" style="margin-top:10px"><span class="pill" id="pLink">자동 드래그 프로그램 확인 중…</span><span class="pill" id="pAuto">정지</span><span class="pill" id="pReg">드래그 위치 없음</span></div>
+<div class="row"><button class="primary" id="autoBtn">자동 드래그 시작 (F8)</button><button id="onceBtn">한 번만 (F7)</button><button id="posBtn">게임 위치 지정</button></div>
+<div class="row"><label>드래그 시간(ms) <input type="number" id="dragMs" value="120" style="width:70px"></label><label>묶음 사이 쉬는 시간(ms) <input type="number" id="afterMs" value="60" style="width:70px"></label><label>시작점 안쪽(%) <input type="number" id="insetPct" value="30" style="width:60px"></label></div>
+<div class="hint">자동 드래그는 내 컴퓨터에서 도는 작은 프로그램(apple_macro.py)이 마우스를 움직여요. 켜 두지 않으면 이 줄만 “꺼짐”으로 보이고 나머지는 그대로 족보로 써요. 크롬에서 열어 주세요.</div></div>
+<div class="cards">
+<section><h2>이번 판 후보 순서</h2><div id="sum" class="hint" style="margin:0 0 8px"></div><div id="list"></div></section>
+<section><h2>인식 결과 확인</h2><div id="tiles"></div><div class="hint">틀리게 읽힌 칸은 클릭 → 키보드로 1~9 입력</div></section>
+<section><details class="setup" open><summary>처음 설정 · 숫자 익히기</summary>
+<div class="row"><label>가로 <input type="number" id="cols" value="13"></label><label>세로 <input type="number" id="rows" value="12"></label><label>읽기 간격(ms) <input type="number" id="interval" value="80" style="width:70px"></label><label>안정 판정(프레임) <input type="number" id="stab" value="2"></label></div>
+<div class="row"><button id="learnBtn">숫자 모양 모으기</button><button id="saveLearn" class="primary" style="display:none">저장</button><button id="resetLearn">학습 초기화</button><span id="sc" class="hint"></span></div>
+<div id="cl"></div>
+<div class="hint">구슬이 가득 찬 화면에서 눌러 보세요. 모양별로 묶여 나오면 아래 칸에 해당 숫자를 적고 저장하면 됩니다. (처음 한 번만)</div></details></section>
+</div></div>
+<div id="toast"></div>
+<script>
+// ===== 풀이 로직 =====
+function findRects(b){ // b: 2차원 배열(0=빈칸). 합이 10인 "최소" 직사각형 전부
+  const R=b.length,C=b[0].length,P=Array.from({length:R+1},()=>new Array(C+1).fill(0));
+  const N=Array.from({length:R+1},()=>new Array(C+1).fill(0));
+  for(let r=0;r<R;r++)for(let c=0;c<C;c++){P[r+1][c+1]=P[r][c+1]+P[r+1][c]-P[r][c]+b[r][c];N[r+1][c+1]=N[r][c+1]+N[r+1][c]-N[r][c]+(b[r][c]>0?1:0);}
+  const S=(P_,r1,c1,r2,c2)=>P_[r2+1][c2+1]-P_[r1][c2+1]-P_[r2+1][c1]+P_[r1][c1];
+  const out=[];
+  for(let r1=0;r1<R;r1++)for(let r2=r1;r2<R;r2++)for(let c1=0;c1<C;c1++)for(let c2=c1;c2<C;c2++){
+    if(S(P,r1,c1,r2,c2)!==10)continue;
+    // 테두리 행/열에 사과가 하나는 있어야 최소 사각형
+    if(S(N,r1,c1,r1,c2)==0||S(N,r2,c1,r2,c2)==0||S(N,r1,c1,r2,c1)==0||S(N,r1,c2,r2,c2)==0)continue;
+    const cells=S(N,r1,c1,r2,c2);
+    const digits=[];for(let r=r1;r<=r2;r++)for(let c=c1;c<=c2;c++)if(b[r][c])digits.push(b[r][c]);
+    out.push({r1,c1,r2,c2,cells,digits});
+  }
+  return out;
+}
+function rank(rects,b,mode){
+  const cnt=new Array(10).fill(0);b.forEach(row=>row.forEach(v=>cnt[v]++));
+  rects.forEach(x=>{x.freq=x.digits.reduce((s,d)=>s+cnt[d],0);x.area=(x.r2-x.r1+1)*(x.c2-x.c1+1);});
+  const key=mode==='freq'
+    ?(x,y)=>y.freq-x.freq||y.cells-x.cells||x.area-y.area      // 많이 나온 숫자 우선
+    :(x,y)=>y.cells-x.cells||y.freq-x.freq||x.area-y.area;     // 사과 많이 묶이는 것 우선
+  return rects.sort(key);
+}
+function simulate(b0,mode){
+  let b=b0.map(r=>r.slice()),steps=[];
+  while(true){
+    const cand=rank(findRects(b),b,mode);if(!cand.length)break;
+    const m=cand[0];steps.push({rect:m,before:b.map(r=>r.slice()),remain:cand.length});
+    b=b.map(r=>r.slice());
+    for(let r=m.r1;r<=m.r2;r++)for(let c=m.c1;c<=m.c2;c++)b[r][c]=0;
+  }
+  return {steps,final:b};
+}
+
+(()=>{
+const $=id=>document.getElementById(id);
+let framed=false;try{framed=window.self!==window.top}catch(e){framed=true}
+if(framed){document.body.classList.add('framed');$('empty').innerHTML='<b>‘스크린샷’</b>으로 게임 화면 사진을 올린 뒤,<br>미리보기에서 <b>구슬 판 전체를 드래그</b>로 감싸 주세요.';$('nextMove').textContent='스크린샷을 올려 주세요'}
+const store={get(k,d){try{const v=localStorage.getItem('aph_'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('aph_'+k,JSON.stringify(v))}catch(e){}}};
+const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('on');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('on'),1800)};
+if(store.get('ver',0)<2){['interval','stab','dragMs','afterMs'].forEach(k=>localStorage.removeItem('aph_'+k));store.set('ver',2)}
+['cols','rows','interval','stab'].forEach(id=>{const v=store.get(id,null);if(v!==null)$(id).value=v;$(id).addEventListener('input',()=>{store.set(id,$(id).value);if(id==='interval')restart();if(id==='cols'||id==='rows')buildTiles()})});
+const mv=store.get('mode','size');document.querySelectorAll('input[name=mode]').forEach(r=>{r.checked=r.value===mv;r.onchange=()=>{store.set('mode',r.value);exclude.clear()}});
+const mode=()=>document.querySelector('input[name=mode]:checked').value;
+
+/* ---- 화면 소스: 화면공유 영상 또는 시험용 이미지 ---- */
+const video=document.createElement('video');video.muted=true;video.playsInline=true;
+const img=new Image();let srcEl=null,stream=null;
+const sw=()=>srcEl===video?video.videoWidth:(srcEl?img.naturalWidth:0),sh=()=>srcEl===video?video.videoHeight:(srcEl?img.naturalHeight:0);
+$('shareBtn').onclick=async()=>{
+  try{stream=await navigator.mediaDevices.getDisplayMedia({video:{frameRate:30},audio:false});video.srcObject=stream;await video.play();srcEl=video;$('empty').style.display='none';
+    stream.getVideoTracks()[0].onended=()=>{stream=null;srcEl=null;$('empty').style.display='grid'};toast('공유 시작! 이제 판 영역을 드래그하세요')}
+  catch(e){toast(framed?'이 페이지에서는 화면 공유가 막혀 있어요. 스크린샷을 올려 주세요':'화면 공유가 취소됐어요')}};
+$('imgFile').onchange=e=>{const f=e.target.files[0];if(!f)return;img.onload=()=>{srcEl=img;$('empty').style.display='none';toast('스크린샷으로 시험 중')};img.src=URL.createObjectURL(f)};
+
+/* ---- 영역(화면 대비 비율로 저장) ---- */
+let regionF=store.get('regionF',null),picking=!regionF,drag=null;
+const pv=$('preview'),pctx=pv.getContext('2d');
+function vrect(){if(!regionF||!sw())return null;return{x:regionF.x*sw(),y:regionF.y*sh(),w:regionF.w*sw(),h:regionF.h*sh()}}
+function setPicking(v){picking=v;pv.style.cursor=v?'crosshair':'default';$('regionBtn').textContent=v?'드래그해서 잡는 중…':'판 위치 다시 잡기';$('regionBtn').classList.toggle('primary',v)}
+setPicking(picking);
+$('regionBtn').onclick=()=>setPicking(!picking);
+const toSrc=e=>{const r=pv.getBoundingClientRect();return{x:(e.clientX-r.left)/r.width*sw(),y:(e.clientY-r.top)/r.height*sh()}};
+pv.addEventListener('pointerdown',e=>{if(!srcEl||!picking)return;drag={a:toSrc(e),b:toSrc(e)};pv.setPointerCapture(e.pointerId)});
+pv.addEventListener('pointermove',e=>{if(drag)drag.b=toSrc(e)});
+pv.addEventListener('pointerup',()=>{if(!drag)return;const{a,b}=drag;drag=null;const x=Math.min(a.x,b.x),y=Math.min(a.y,b.y),w=Math.abs(a.x-b.x),h=Math.abs(a.y-b.y);
+  if(w>40&&h>40){regionF={x:x/sw(),y:y/sh(),w:w/sw(),h:h/sh()};store.set('regionF',regionF);setPicking(false);toast('판 영역 저장')}});
+
+/* ---- 칸 → 숫자 인식 ---- */
+const GS=48,cv=document.createElement('canvas');cv.width=cv.height=GS;const cx=cv.getContext('2d',{willReadFrequently:true});
+const N=24,mask=new Uint8Array(GS*GS),lab=new Int32Array(GS*GS),stk=new Int32Array(GS*GS);
+function cells(){const R=vrect();if(!R)return[];const C=+$('cols').value,Rw=+$('rows').value,cw=R.w/C,ch=R.h/Rw,o=[];
+  for(let r=0;r<Rw;r++)for(let c=0;c<C;c++)o.push({x:R.x+c*cw,y:R.y+r*ch,w:cw,h:ch});return o}
+function cellInfo(c){
+  cx.drawImage(srcEl,c.x,c.y,c.w,c.h,0,0,GS,GS);const d=cx.getImageData(0,0,GS,GS).data;
+  let red=0;for(let i=0;i<GS*GS;i++){const r=d[i*4],g=d[i*4+1],b=d[i*4+2],hi=Math.max(r,g,b);if(hi>=130&&hi-Math.min(r,g,b)>=60)red++}  // 사과(구슬)가 있는 칸: 밝고 선명한 색
+  if(red<GS*GS*.2)return{empty:true};
+  const m0=Math.round(GS*.12),m1=GS-m0;mask.fill(0);let any=0;
+  for(let y=m0;y<m1;y++)for(let x=m0;x<m1;x++){const i=(y*GS+x)*4,r=d[i],g=d[i+1],b=d[i+2],lo=Math.min(r,g,b),hi=Math.max(r,g,b);if(lo>=185&&hi-lo<=50){mask[y*GS+x]=1;any++}}
+  if(any<10)return{empty:false,v:null};
+  // 가장 큰 흰색 덩어리만 사용(8방향 연결)
+  lab.fill(0);let id=0,best=0,bestId=0;
+  for(let p0=0;p0<GS*GS;p0++){if(!mask[p0]||lab[p0])continue;id++;let sp=0,n=0;stk[sp++]=p0;lab[p0]=id;
+    while(sp){const p=stk[--sp];n++;const y=(p/GS)|0,x=p%GS;
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){if(!dy&&!dx)continue;const ny=y+dy,nx=x+dx;if(ny<0||nx<0||ny>=GS||nx>=GS)continue;const q=ny*GS+nx;if(mask[q]&&!lab[q]){lab[q]=id;stk[sp++]=q}}}
+    if(n>best){best=n;bestId=id}}
+  if(best<10)return{empty:false,v:null};
+  let y0=GS,y1=-1,x0=GS,x1=-1;for(let i=0;i<GS*GS;i++)if(lab[i]===bestId){const y=(i/GS)|0,x=i%GS;if(y<y0)y0=y;if(y>y1)y1=y;if(x<x0)x0=x;if(x>x1)x1=x}
+  const h=y1-y0+1,w=x1-x0+1,s=Math.max(h,w),oy=y0-(s-h)/2,ox=x0-(s-w)/2,g=new Float32Array(N*N);let m=0;
+  for(let j=0;j<N;j++)for(let i=0;i<N;i++){let a=0;for(let k=0;k<3;k++)for(let l=0;l<3;l++){const yy=Math.floor(oy+(j+(k+.5)/3)*s/N),xx=Math.floor(ox+(i+(l+.5)/3)*s/N);if(yy>=0&&xx>=0&&yy<GS&&xx<GS&&lab[yy*GS+xx]===bestId)a++}g[j*N+i]=a/9;m+=a/9}
+  // 약간 흐리게(3x3 평균) → 위치·두께 차이에 덜 민감
+  const gb=new Float32Array(N*N);m=0;for(let j=0;j<N;j++)for(let i=0;i<N;i++){let a=0,n=0;for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){const jj=j+dj,ii=i+di;if(jj>=0&&ii>=0&&jj<N&&ii<N){a+=g[jj*N+ii];n++}}gb[j*N+i]=a/n;m+=a/n}
+  m/=N*N;const v=new Float32Array(N*N);let q=0;for(let i=0;i<v.length;i++){v[i]=gb[i]-m;q+=v[i]*v[i]}q=Math.sqrt(q/v.length)||1;for(let i=0;i<v.length;i++)v[i]/=q;
+  return{empty:false,v,g}}
+let samples=store.get('samples',[]).map(s=>({l:s.l,v:Float32Array.from(s.v,x=>x/30)}));
+const saveSamples=()=>{store.set('samples',samples.map(s=>({l:s.l,v:Array.from(s.v,x=>Math.round(x*30))})));$('sc').textContent=`학습된 모양 ${samples.length}개`};saveSamples();
+function classify(info){if(info.empty)return{d:0,c:1};if(!info.v||!samples.length)return{d:-1,c:0};
+  const best={};const n=info.v.length;
+  for(const s of samples){let t=0;for(let i=0;i<n;i++)t+=info.v[i]*s.v[i];t/=n;if(best[s.l]===undefined||t>best[s.l])best[s.l]=t}
+  const e=Object.entries(best).sort((a,b)=>b[1]-a[1]),bs=e[0][1],bl=+e[0][0],second=e[1]?e[1][1]:-1;
+  // 1등과 2등(다른 숫자)이 거의 비슷하면(예: 1/7) 틀리게 읽느니 '모름'으로 두고 직전 값을 유지
+  return bs>=.55&&bs-second>=.05?{d:bl,c:bs}:{d:-1,c:bs}}
+
+/* ---- 화면 읽기 루프 ---- */
+let cellSt=[],cur=[],board=null,boardStr='',sameN=0,stable=false,exclude=new Set(),lastStr='',candidates=[],best=null,editing=-1,tilesBuilt='';
+function buildTiles(){const C=+$('cols').value,R=+$('rows').value,k=C+'x'+R;if(k===tilesBuilt)return;tilesBuilt=k;
+  $('tiles').style.gridTemplateColumns=`repeat(${C},minmax(0,1fr))`;$('tiles').innerHTML=Array.from({length:C*R},(_,i)=>`<div class="t e" data-i="${i}">·</div>`).join('')}
+buildTiles();
+function tick(){
+  if(!srcEl||!sw()||!vrect())return;
+  const R=+$('rows').value,C=+$('cols').value;const cs=cells();cur=cs.map(c=>{const info=cellInfo(c);return{info,cl:classify(info)}});
+  // 칸별 기억: 마우스를 올리는 등으로 잠깐 안 읽히거나 이상하게 읽혀도 직전 값을 유지 → 그 칸 때문에 전체 인식이 멈추지 않음
+  if(cellSt.length!==cur.length)cellSt=cur.map(()=>({d:-1,cand:-2,n:0,unk:0}));
+  cur.forEach((x,i)=>{const s=cellSt[i],d=x.cl.d,c=x.cl.c;
+    if(d<0){s.unk++;s.cand=-2;s.n=0;if(s.unk>60)s.d=-1}
+    else{s.unk=0;
+      if(d===s.d){s.cand=-2;s.n=0}
+      else{if(d===s.cand)s.n++;else{s.cand=d;s.n=1}
+        const digitToDigit=s.d>0&&d>0;
+        if(s.d<0||(!digitToDigit&&s.n>=2)||(digitToDigit&&s.n>=3&&c>=.75)){s.d=d;s.cand=-2;s.n=0}}}
+    x.cl={d:s.d,c}});
+  const b=Array.from({length:R},(_,r)=>Array.from({length:C},(_,c)=>cur[r*C+c].cl.d<0?100:cur[r*C+c].cl.d));
+  const unknown=cur.filter(x=>x.cl.d<0).length;
+  const str=cur.map(x=>x.cl.d<0?'?':x.cl.d).join('');
+  if(str===lastStr)sameN++;else{sameN=1;lastStr=str;exclude.clear()}
+  stable=sameN>=(+$('stab').value||3);
+  board=b;boardStr=str;
+  candidates=rank(findRects(b),b,mode()).filter(m=>!exclude.has(key(m)));best=candidates[0]||null;
+  render(unknown);
+}
+const key=m=>m.r1+','+m.c1+','+m.r2+','+m.c2;
+function render(unknown){
+  const C=+$('cols').value,ts=$('tiles').children;
+  cur.forEach((x,i)=>{const t=ts[i];if(!t)return;const d=x.cl.d;t.textContent=d>0?d:d===0?'·':'?';t.className='t '+(d>0?'d':d===0?'e':'q')+(i===editing?' edit':'')});
+  if(best&&stable)for(let r=best.r1;r<=best.r2;r++)for(let c=best.c1;c<=best.c2;c++)ts[r*C+c].classList.add('hit');
+  const total=board?board.flat().filter(x=>x>0&&x<100).length:0;
+  $('sum').textContent=unknown?`못 읽은 칸 ${unknown}개는 제외하고 계산 중 · 남은 구슬 ${total}개 · 후보 ${candidates.length}개`:`남은 구슬 ${total}개 · 후보 ${candidates.length}개`;
+  $('list').innerHTML=candidates.slice(0,12).map((m,i)=>`<div><i>${i+1}</i><span>${m.r1+1}행 ${m.c1+1}열 → ${m.r2+1}행 ${m.c2+1}열 · ${m.digits.join('+')} (${m.cells}칸)</span></div>`).join('');
+  $('nextMove').innerHTML=!srcEl?(framed?'스크린샷을 올려 주세요':'화면 공유를 시작해 주세요'):!vrect()?'구슬 판 전체를 드래그로 감싸 주세요':!stable?'판이 바뀌는 중…':best?`<b>${best.r1+1}행 ${best.c1+1}열</b> → <b>${best.r2+1}행 ${best.c2+1}열</b> 까지 끌기 <span style="font-weight:600;font-size:16px;color:var(--muted)">· ${best.digits.join(' + ')} = 10 (${best.cells}칸)</span>`:'더 지울 수 있는 자리가 없어요';
+  $('st').textContent=!srcEl?'화면 공유를 시작해 주세요':!vrect()?'판 영역을 지정해 주세요':stable?(best?'준비 완료':'더 만들 수 있는 묶음이 없어요'):'판이 바뀌는 중…';
+}
+/* ---- 미리보기 ---- */
+const pal=['#4aa8f0','#7cc832','#c06cff','#ff9a3d','#2ec4b6','#ffd23f','#ff6b9d'];
+function preview(){
+  if(!srcEl||!sw())return;const W=960,H=Math.round(W*sh()/sw());if(pv.width!==W)pv.width=W;if(pv.height!==H)pv.height=H;const k=W/sw();
+  pctx.drawImage(srcEl,0,0,W,H);
+  const R=drag?{x:Math.min(drag.a.x,drag.b.x),y:Math.min(drag.a.y,drag.b.y),w:Math.abs(drag.a.x-drag.b.x),h:Math.abs(drag.a.y-drag.b.y)}:vrect();if(!R)return;
+  pctx.lineWidth=2;pctx.strokeStyle='#ffd23f';pctx.strokeRect(R.x*k,R.y*k,R.w*k,R.h*k);
+  if(drag)return;const C=+$('cols').value,Rw=+$('rows').value,cw=R.w/C,ch=R.h/Rw;
+  pctx.strokeStyle='rgba(255,150,40,.35)';pctx.lineWidth=1;for(const c of cells())pctx.strokeRect(c.x*k,c.y*k,c.w*k,c.h*k);
+  pctx.font='bold 13px sans-serif';pctx.textAlign='center';pctx.textBaseline='middle';
+  const rc=m=>[(R.x+m.c1*cw)*k+3,(R.y+m.r1*ch)*k+3,(m.c2-m.c1+1)*cw*k-6,(m.r2-m.r1+1)*ch*k-6];
+  if(stable)candidates.slice(0,12).forEach((m,i)=>{if(i===0)return;const[x,y,w,h]=rc(m),p=(i%3)*2;pctx.strokeStyle=pal[i%pal.length];pctx.lineWidth=2;pctx.strokeRect(x+p,y+p,w-2*p,h-2*p);pctx.fillStyle=pal[i%pal.length];pctx.fillText(i+1,x+9+p,y+9+p)});
+  if(best&&stable){const[x,y,w,h]=rc(best);pctx.strokeStyle='#000';pctx.lineWidth=6;pctx.strokeRect(x,y,w,h);pctx.strokeStyle='#fff';pctx.lineWidth=2.5;pctx.strokeRect(x,y,w,h);pctx.fillStyle='#fff';pctx.fillText('1',x+9,y+9)}
+}
+(function loop(){preview();requestAnimationFrame(loop)})();
+let timer=null;function restart(){clearInterval(timer);timer=setInterval(()=>{try{tick()}catch(e){console.error(e)}},Math.max(60,+$('interval').value||150))}restart();
+
+/* ---- 숫자 학습 ---- */
+$('tiles').addEventListener('click',e=>{const t=e.target.closest('.t');if(!t||!cur.length)return;editing=+t.dataset.i;toast('키보드로 이 칸의 숫자를 누르세요 (1~9)')});
+document.addEventListener('keydown',e=>{if(editing<0||e.target.tagName==='INPUT')return;
+  if(e.key==='Escape'){editing=-1;return}
+  if(/^[1-9]$/.test(e.key)){const x=cur[editing];if(x&&x.info.v){samples.push({l:e.key,v:x.info.v});saveSamples();toast(`${editing+1}번 칸 → ${e.key} 학습`)}else toast('이 칸에서 글자를 못 찾았어요');editing=-1}});
+let clusters=[];
+$('learnBtn').onclick=()=>{
+  if(!srcEl||!vrect()){toast('화면 공유와 판 영역 지정이 먼저예요');return}
+  const infos=cells().map(c=>cellInfo(c)).filter(x=>x.v);clusters=[];
+  for(const it of infos){let bc=null,bs=.82;for(const c of clusters){let t=0;for(let i=0;i<it.v.length;i++)t+=it.v[i]*c.v[i];t/=it.v.length;if(t>bs){bs=t;bc=c}}
+    if(bc){bc.n++;if(bc.mem.length<6)bc.mem.push(it.v)}else clusters.push({v:it.v,g:it.g,n:1,mem:[it.v]})}
+  clusters.sort((a,b)=>b.n-a.n);
+  $('cl').innerHTML=clusters.map((c,i)=>`<div class="cc"><canvas width="24" height="24" data-i="${i}"></canvas${'>'}${c.n}칸<br><input type="text" maxlength="1" data-i="${i}" placeholder="숫자"></div>`).join('');
+  clusters.forEach((c,i)=>{const cn=$('cl').querySelector(`canvas[data-i="${i}"]`),g=cn.getContext('2d'),im=g.createImageData(24,24);for(let k=0;k<576;k++){const v=Math.round(c.g[k]*255);im.data[k*4]=im.data[k*4+1]=im.data[k*4+2]=v;im.data[k*4+3]=255}g.putImageData(im,0,0)});
+  $('saveLearn').style.display=clusters.length?'':'none';toast(`모양 ${clusters.length}종류를 찾았어요. 각각 숫자를 입력하세요`)};
+$('saveLearn').onclick=()=>{let n=0;$('cl').querySelectorAll('input').forEach(inp=>{if(/^[1-9]$/.test(inp.value)){clusters[+inp.dataset.i].mem.forEach(v=>samples.push({l:inp.value,v}));n++}});
+  if(!n){toast('숫자를 입력해 주세요');return}saveSamples();$('cl').innerHTML='';$('saveLearn').style.display='none';toast(`${n}개 모양 저장`)};
+$('resetLearn').onclick=()=>{if(!$('resetLearn').dataset.c){$('resetLearn').dataset.c=1;$('resetLearn').textContent='한 번 더 누르면 초기화';setTimeout(()=>{delete $('resetLearn').dataset.c;$('resetLearn').textContent='학습 초기화'},2500);return}
+  samples=[];saveSamples();delete $('resetLearn').dataset.c;$('resetLearn').textContent='학습 초기화';toast('학습을 초기화했어요')};
+
+window.__t={cellInfo,cells,tick,get cur(){return cur},get best(){return best},get stable(){return stable},get cands(){return candidates},learnAuto(lab){ // 테스트용
+  const cs=cells().map(c=>cellInfo(c));cs.forEach((x,i)=>{if(x.v&&lab[i]>0)samples.push({l:String(lab[i]),v:x.v})});saveSamples()}};
+
+/* ---- 자동 드래그 프로그램 연결 (선택) ---- */
+if(!framed)(function(){
+const API=(location.hostname==='127.0.0.1'||location.hostname==='localhost')?'':'http://127.0.0.1:8765';
+let cmds=[],auto=false;
+['dragMs','afterMs','insetPct'].forEach(id=>{const v=store.get(id,null);if(v!==null)$(id).value=v;$(id).addEventListener('input',()=>store.set(id,$(id).value))});
+$('autoBtn').onclick=()=>cmds.push(auto?'auto_off':'auto_on');$('onceBtn').onclick=()=>cmds.push('once');
+$('posBtn').onclick=()=>{cmds.push('capture:region');toast('게임 판의 맨 왼쪽 위, 맨 오른쪽 아래 모서리에서 F2')};
+setInterval(async()=>{
+ const body={board:boardStr,move:best&&stable?[best.r1,best.c1,best.r2,best.c2]:null,stable,rows:+$('rows').value,cols:+$('cols').value,
+  opts:{dragMs:+$('dragMs').value,afterMs:+$('afterMs').value,insetPct:+$('insetPct').value},cmds};cmds=[];
+ try{const r=await fetch(API+'/rec',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});const j=await r.json();auto=j.auto;
+  (j.exclude||[]).forEach(m=>exclude.add(m.join(',')));
+  $('pLink').textContent='자동 드래그 연결됨';$('pLink').className='pill on';$('pAuto').textContent=auto?'자동 실행 중':'정지';$('pAuto').className='pill'+(auto?' on':'');
+  $('autoBtn').textContent=auto?'정지 (F8)':'자동 드래그 시작 (F8)';
+  $('pReg').textContent=j.capturing?'모서리에서 F2…':j.region?'게임 위치 저장됨':'게임 위치 없음';$('pReg').className='pill'+(j.region?' on':' bad')}
+ catch(e){$('pLink').textContent='자동 드래그 프로그램 꺼짐';$('pLink').className='pill bad'}
+},100);
+})();
+
+})();
+</script></body></html>
